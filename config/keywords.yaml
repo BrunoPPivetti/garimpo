@@ -1,0 +1,114 @@
+# Buscas fixas do Google Notícias. ADICIONE as suas: uma por linha.
+# Aceita operadores do Google: "frase exata", termo1 OR termo2, -excluir
+buscas_google_news:
+  pt:
+    - "Ormuz"
+    - "petróleo"
+    - "Irã"
+    - "EUA"
+    - "União Europeia"
+  en:
+    - "Strait of Hormuz"
+    # - "OPEC"
+    # - "Fed rate"
+
+# Palavras que somam pontos (palavra -> pontos). Sem acento e sem maiúsculas não faz diferença.
+quentes:
+  selic: 10
+  copom: 10
+  fomc: 10
+  fed: 8
+  "federal reserve": 8
+  "banco central": 7
+  "taxa de juros": 8
+  juros: 6
+  "juros futuros": 6
+  inflacao: 7
+  ipca: 9
+  cpi: 9
+  pce: 9
+  payroll: 9
+  "jobs report": 9
+  nonfarm: 9
+  pib: 8
+  gdp: 8
+  recessao: 7
+  recession: 7
+  "arcabouco fiscal": 8
+  "meta fiscal": 8
+  deficit: 5
+  dolar: 5
+  ibovespa: 5
+  petroleo: 6
+  brent: 6
+  opep: 8
+  opec: 8
+  ormuz: 9
+  hormuz: 9
+  ira: 5
+  guerra: 5
+  sancoes: 5
+  tarifa: 6
+  tarifaco: 7
+  tariff: 6
+  trump: 4
+  treasury: 6
+  yield: 5
+  yields: 5
+  "interest rate": 8
+  "rate cut": 9
+  "rate hike": 9
+  inflation: 7
+  ouro: 4
+
+# Só vale para fontes marcadas com "urgente: true" em sources.yaml.
+# Se o título tiver uma dessas palavras, vai na hora, sem esperar o lote.
+urgentes_fontes_oficiais:
+  - selic
+  - copom
+  - fomc
+  - juros
+  - ipca
+  - pib
+  - inflacao
+  - payroll
+  - cpi
+  - "rate"
+  - statement
+  - minutes
+  - employment
+  - gdp
+  - decisao
+  - comunicado
+  - ata
+  - opep
+  - opec
+  - producao
+
+# Se o TÍTULO tiver alguma, a notícia é descartada (esporte, celebridade, regional...).
+bloqueio:
+  - futebol
+  - brasileirao
+  - libertadores
+  - flamengo
+  - corinthians
+  - palmeiras
+  - "sao paulo fc"
+  - "big brother"
+  - bbb
+  - novela
+  - celebridade
+  - famosos
+  - horoscopo
+  - "mega-sena"
+  - loteria
+  - receita de
+  - fofoca
+  - vereador
+  - prefeitura de
+  - "camara municipal"
+  - "policia militar"
+  - "pm prende"
+  - transito
+  - atropelado
+  - "previsao do tempo"

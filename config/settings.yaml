@@ -1,0 +1,31 @@
+# ---- Coleta ----
+janela_gnews: 3h          # só notícias das últimas 3h nas buscas do Google News
+concorrencia: 10          # downloads simultâneos
+timeout_s: 20
+idade_maxima_horas: 6     # ignora notícias mais velhas que isso
+retencao_horas: 24        # quanto tempo o estado lembra de notícias/eventos
+
+# ---- Agrupamento ----
+similaridade: 78          # 0-100. Maior = agrupa menos. Menor = agrupa mais (e erra mais)
+
+# ---- Envio ----
+intervalo_lote_min: 30
+nota_minima_lote: 45      # abaixo disso nunca vai ao Grok
+nota_urgente: 80          # nota >= isso = urgente (envio imediato)
+max_itens_lote: 10
+max_urgentes_por_rodada: 5
+expiracao_pendentes_horas: 6   # notícia não enviada que passou disso é esquecida
+modo_webhook: por_item    # por_item = 1 POST por notícia | lote = 1 POST com {"itens": [...]}
+incluir_resumo: true      # inclui o campo "resumo" (até 280 caracteres)
+
+# ---- Nota (0-100) = fonte + cobertura + palavras + frescor ----
+peso_padrao_publicador: 4
+pontuacao:
+  por_peso_fonte: 4       # peso 1-10 -> até 40 pontos
+  por_fonte_extra: 5      # cada veículo extra que cobriu o mesmo fato
+  cobertura_max: 20
+  palavras_max: 25
+  frescor:                # [idade até X minutos, pontos]
+    - [30, 15]
+    - [120, 10]
+    - [360, 5]

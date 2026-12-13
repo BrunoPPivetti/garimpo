@@ -1,0 +1,60 @@
+# tipo: rss        -> lê o feed em "url"
+# tipo: gnews_site -> usa o Google Notícias restrito ao "dominio" (substitui scraping)
+# peso: 1-10 (quanto confiável/relevante é a fonte). urgente: true = fonte oficial/de mercado.
+# ativa: false desliga a fonte sem apagar.
+# DICA: rode `python -m garimpo.check_sources` para testar todos de uma vez.
+# Links marcados com CONFIRMAR eu não consegui testar - o check_sources mostra se funcionam.
+peso_publicadores:    # peso de quem aparece nas buscas do Google Notícias (por domínio)
+  reuters.com: 10
+  bloomberg.com: 10
+  ft.com: 9
+  wsj.com: 9
+  apnews.com: 8
+  valor.globo.com: 8
+  valorinveste.globo.com: 8
+  cnbc.com: 8
+  folha.uol.com.br: 7
+  estadao.com.br: 7
+  infomoney.com.br: 6
+  exame.com: 6
+  agenciabrasil.ebc.com.br: 6
+  bbc.com: 6
+  moneytimes.com.br: 5
+  cnnbrasil.com.br: 5
+  gov.br: 9
+  bcb.gov.br: 10
+  federalreserve.gov: 10
+
+fontes:
+  # ---------- Brasil: mercado e economia ----------
+  - {id: infomoney, nome: InfoMoney, tipo: rss, url: "https://www.infomoney.com.br/feed/", dominio: infomoney.com.br, peso: 6}
+  - {id: moneytimes, nome: Money Times, tipo: rss, url: "https://www.moneytimes.com.br/feed/", dominio: moneytimes.com.br, peso: 5}
+  - {id: exame, nome: Exame, tipo: rss, url: "https://exame.com/feed/", dominio: exame.com, peso: 6}   # CONFIRMAR
+  - {id: valor, nome: Valor Econômico, tipo: gnews_site, dominio: valor.globo.com, peso: 8}
+  - {id: folha_mercado, nome: Folha Mercado, tipo: rss, url: "https://feeds.folha.uol.com.br/mercado/rss091.xml", dominio: folha.uol.com.br, peso: 7}   # CONFIRMAR
+  - {id: bcb, nome: Banco Central do Brasil, tipo: gnews_site, dominio: bcb.gov.br, peso: 10, urgente: true}
+  - {id: ibge, nome: IBGE, tipo: gnews_site, dominio: agenciadenoticias.ibge.gov.br, peso: 9, urgente: true}
+  - {id: tesouro, nome: Tesouro Nacional, tipo: gnews_site, dominio: gov.br/tesouronacional, peso: 8}
+  - {id: agencia_brasil, nome: Agência Brasil, tipo: rss, url: "https://agenciabrasil.ebc.com.br/rss/economia/feed.xml", dominio: agenciabrasil.ebc.com.br, peso: 6}   # CONFIRMAR
+  - {id: cvm, nome: CVM, tipo: gnews_site, dominio: gov.br/cvm, peso: 7}
+  - {id: b3, nome: B3, tipo: gnews_site, dominio: b3.com.br, peso: 7}
+
+  # ---------- EUA e mundo ----------
+  - {id: reuters, nome: Reuters, tipo: gnews_site, dominio: reuters.com, idioma: en, peso: 10}
+  - {id: bloomberg, nome: Bloomberg, tipo: gnews_site, dominio: bloomberg.com, idioma: en, peso: 10}
+  - {id: ft, nome: Financial Times, tipo: gnews_site, dominio: ft.com, idioma: en, peso: 9}
+  - {id: cnbc_finance, nome: CNBC, tipo: rss, url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", dominio: cnbc.com, peso: 8}
+  - {id: cnbc_top, nome: CNBC, tipo: rss, url: "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114", dominio: cnbc.com, peso: 8}
+  - {id: fed, nome: Federal Reserve, tipo: rss, url: "https://www.federalreserve.gov/feeds/press_all.xml", dominio: federalreserve.gov, peso: 10, urgente: true}
+  - {id: bls, nome: BLS, tipo: rss, url: "https://www.bls.gov/feed/bls_latest.rss", dominio: bls.gov, peso: 10, urgente: true}   # CONFIRMAR
+  - {id: bea, nome: BEA, tipo: rss, url: "https://apps.bea.gov/rss/rss.xml", dominio: bea.gov, peso: 9, urgente: true}   # CONFIRMAR
+  - {id: bce, nome: Banco Central Europeu, tipo: rss, url: "https://www.ecb.europa.eu/rss/press.xml", dominio: ecb.europa.eu, peso: 10, urgente: true}   # CONFIRMAR
+  # SEC: o feed completo do EDGAR (todos os 8-K) é um dilúvio. Começamos só com os comunicados da SEC.
+  - {id: sec, nome: SEC, tipo: rss, url: "https://www.sec.gov/news/pressreleases.rss", dominio: sec.gov, peso: 6}   # CONFIRMAR
+  # Exemplo de filing de uma empresa específica (troque o CIK):
+  # - {id: sec_empresa, nome: SEC EDGAR, tipo: rss, url: "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000320193&type=8-K&output=atom", dominio: sec.gov, peso: 6}
+
+  # ---------- Petróleo, commodities e geopolítica ----------
+  - {id: eia_hoje, nome: EIA, tipo: rss, url: "https://www.eia.gov/rss/todayinenergy.xml", dominio: eia.gov, peso: 8}   # CONFIRMAR
+  - {id: eia_press, nome: EIA, tipo: rss, url: "https://www.eia.gov/rss/press_rss.xml", dominio: eia.gov, peso: 8}   # CONFIRMAR
+  - {id: opep, nome: OPEP, tipo: gnews_site, dominio: opec.org, idioma: en, peso: 9, urgente: true}
