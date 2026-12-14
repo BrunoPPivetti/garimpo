@@ -44,6 +44,7 @@ jobs:
       - name: Garimpar
         env:
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+          WEBHOOK_KEY : ${{ secrets.WEBHOOK_KEY }}
           WEBHOOK_AUTH: ${{ secrets.WEBHOOK_AUTH }}
           USER_AGENT: ${{ secrets.USER_AGENT }}
           DRY_RUN: ${{ inputs.dry_run }}
