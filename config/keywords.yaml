@@ -4,9 +4,10 @@ buscas_google_news:
   pt:
     - "Ormuz"
     - "petróleo"
-    - "Irã"
-    - "EUA"
-    - "União Europeia"
+    - 'EUA (economia OR juros OR tarifa OR Fed OR dólar)'
+    - 'Irã (petróleo OR sanções OR Israel OR EUA)'
+    - 'União Europeia (economia OR tarifa OR BCE OR juros OR comércio)'
+    - 
   en:
     - "Strait of Hormuz"
     # - "OPEC"
@@ -84,6 +85,10 @@ urgentes_fontes_oficiais:
   - opep
   - opec
   - producao
+  - ai
+  - inteligencia artificial
+  - semicondutor
+  - recessao
 
 # Se o TÍTULO tiver alguma, a notícia é descartada (esporte, celebridade, regional...).
 bloqueio:
@@ -112,3 +117,22 @@ bloqueio:
   - transito
   - atropelado
   - "previsao do tempo"
+  - nba
+  - nfl
+  - mlb
+  - nhl
+  - ufc
+  - "formula 1"
+  - tenis
+  - tenista
+  - campeonato
+  - "copa do brasil"
+  - "champions league"
+  - "premier league"
+  - "super bowl"
+  - olimpiadas
+  - selecao
+  - goleada
+  - atleta
+  - jogador
+  - torneio
