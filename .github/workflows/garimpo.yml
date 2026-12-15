@@ -9,6 +9,10 @@ on:
         description: "Teste: imprime o que enviaria, sem enviar nem salvar estado"
         type: boolean
         default: false
+      forcar_lote:
+        description: "Monta e envia o lote agora, sem esperar :00/:30"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -46,9 +50,10 @@ jobs:
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
           WEBHOOK_KEY : ${{ secrets.WEBHOOK_KEY }}
           WEBHOOK_AUTH: ${{ secrets.WEBHOOK_AUTH }}
+          WEBHOOK_AUTH_HEADER: ${{ secrets.WEBHOOK_AUTH_HEADER }}
           USER_AGENT: ${{ secrets.USER_AGENT }}
           DRY_RUN: ${{ inputs.dry_run }}
-        run: python -m garimpo.main
+        run: python -m garimpo.main ${{ inputs.forcar_lote && '--forcar-lote' || '' }}
 
       - name: Salvar estado
         if: always()

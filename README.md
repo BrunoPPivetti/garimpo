@@ -13,7 +13,9 @@ coleta → descarta lixo → agrupa repetidas → nota (0-100) → urgente? envi
 1. Crie um repositório **público** no GitHub e suba estes arquivos.
 2. `Settings → Secrets and variables → Actions → New repository secret`:
    - `WEBHOOK_URL` (obrigatório): a URL do webhook do agente.
-   - `WEBHOOK_AUTH` (opcional): valor do cabeçalho `Authorization`, se houver.
+   - `WEBHOOK_AUTH` (opcional): o token/segredo que o webhook exige, se houver.
+   - `WEBHOOK_AUTH_HEADER` (opcional): nome do cabeçalho onde o token vai (padrão `Authorization`; ex.: `X-API-Key`).
+     Erro **401** no log = falta autenticação ou ela está errada. A execução fica vermelha de propósito.
    - `USER_AGENT` (opcional): `Seu Nome seuemail@exemplo.com` (a SEC pede identificação).
 3. `Settings → Actions → General → Workflow permissions` → **Read and write permissions**.
 4. **Antes de ligar de verdade:** `Actions → garimpo → Run workflow` com **dry_run marcado**.
@@ -22,6 +24,21 @@ coleta → descarta lixo → agrupa repetidas → nota (0-100) → urgente? envi
 
 > O repositório é público: o código, a lista de fontes, os pesos e o estado (branch `state`) ficam visíveis.
 > Chaves e URL do webhook ficam só nos Secrets (nunca no código).
+
+## Frequência: disparo externo (recomendado)
+
+O `schedule` do GitHub é "best effort" e, em repositório novo, pode rodar só de vez em quando.
+Para rodar de 5 em 5 minutos de forma confiável, use um serviço de cron externo para chamar a API do GitHub:
+
+1. GitHub → Settings → Developer settings → Personal access tokens → **Fine-grained tokens** → Generate.
+   Repository access: *Only select repositories* → este repositório. Permissions → **Actions: Read and write**.
+2. Em um serviço como cron-job.org, crie um job a cada 5 minutos:
+   - URL: `https://api.github.com/repos/SEU_USUARIO/SEU_REPO/actions/workflows/garimpo.yml/dispatches`
+   - Método **POST**, corpo `{"ref":"main"}`
+   - Cabeçalhos: `Authorization: Bearer SEU_TOKEN`, `Accept: application/vnd.github+json`,
+     `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`
+   - Resposta esperada: **204**.
+3. O `schedule` do workflow pode ficar ligado como reserva; o `concurrency` impede execuções simultâneas.
 
 ## Rodar localmente
 

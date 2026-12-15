@@ -66,14 +66,16 @@ def proximo_slot(agora: datetime, minutos: int) -> int:
     return int((base + timedelta(minutes=minutos - base.minute % minutos)).timestamp())
 
 
-def despachar(estado, eventos, aj, dry_run) -> tuple[int, int]:
-    ok = enviar(eventos, os.getenv("WEBHOOK_URL"), aj["modo_webhook"], aj["incluir_resumo"],
-                os.getenv("WEBHOOK_AUTH") or None, dry_run)
+def despachar(estado, eventos, aj, dry_run):
+    ok, erro = enviar(
+        eventos, (os.getenv("WEBHOOK_URL") or "").strip(), aj["modo_webhook"], aj["incluir_resumo"],
+        (os.getenv("WEBHOOK_AUTH") or "").strip() or None,
+        (os.getenv("WEBHOOK_AUTH_HEADER") or "").strip() or "Authorization", dry_run)
     for eid in ok:
         estado.eventos[eid]["enviado"] = True
     if ok and not dry_run:
         estado.salvar()  # checkpoint: não reenviar se algo falhar depois
-    return len(ok), len(eventos) - len(ok)
+    return len(ok), len(eventos) - len(ok), erro
 
 
 async def principal(dry_run: bool, forcar_lote: bool):
@@ -100,18 +102,20 @@ async def principal(dry_run: bool, forcar_lote: bool):
 
     # 1) urgentes: saem na hora
     urgentes = sorted((e for e in pend if e["urgente"]), key=lambda e: -e["nota"])
-    n_urg, f_urg = despachar(estado, urgentes[: aj["max_urgentes_por_rodada"]], aj, dry_run)
+    n_urg, f_urg, erro_webhook = despachar(
+        estado, urgentes[: aj["max_urgentes_por_rodada"]], aj, dry_run)
 
     # 2) lote a cada 30 min (nos horários :00 e :30)
     n_lote = f_lote = 0
     if not estado.d["proximo_lote"]:
         estado.d["proximo_lote"] = proximo_slot(agora, aj["intervalo_lote_min"])
-    if ts >= estado.d["proximo_lote"] or forcar_lote:
+    if (ts >= estado.d["proximo_lote"] or forcar_lote) and not erro_webhook:
         validos = [e for e in estado.eventos.values()
                    if not e["enviado"] and e["nota"] >= aj["nota_minima_lote"]
                    and ts - e["publicado"] <= aj["expiracao_pendentes_horas"] * 3600]
         validos.sort(key=lambda e: (-e["nota"], -e["publicado"]))
-        n_lote, f_lote = despachar(estado, validos[: aj["max_itens_lote"]], aj, dry_run)
+        n_lote, f_lote, erro_webhook = despachar(
+            estado, validos[: aj["max_itens_lote"]], aj, dry_run)
         if f_lote == 0 and not dry_run:  # se falhou, tenta de novo na próxima rodada
             estado.d["proximo_lote"] = proximo_slot(agora, aj["intervalo_lote_min"])
 
@@ -127,6 +131,9 @@ async def principal(dry_run: bool, forcar_lote: bool):
           f"{st['antigas']} antigas | {len(relevantes)} relevantes em {len(pend)} eventos | "
           f"urgentes enviados: {n_urg} (falhas {f_urg}) | lote: {n_lote} (falhas {f_lote}) | "
           f"fontes com falha: {len(falhas)}")
+    if erro_webhook:  # config errada: deixa a execução VERMELHA para você ver
+        raise SystemExit(f"ERRO: o webhook recusou (HTTP {erro_webhook}). Confira os secrets "
+                         "WEBHOOK_URL / WEBHOOK_AUTH / WEBHOOK_AUTH_HEADER.")
 
 
 def cli():

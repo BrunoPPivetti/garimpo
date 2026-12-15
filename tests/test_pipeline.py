@@ -92,3 +92,31 @@ def test_envio_webhook(tmp_path, monkeypatch):
     estado = json.loads((tmp_path / "s.json").read_text())
     assert all(e["enviado"] for e in estado["eventos"].values())
     print(json.dumps(recebidos[0], ensure_ascii=False, indent=1))
+
+
+def test_webhook_401_para_na_hora_e_falha(tmp_path, monkeypatch):
+    import pytest
+    chamadas = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_POST(self):
+            chamadas.append(1)
+            self.send_response(401); self.end_headers()
+        def log_message(self, *a): pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setenv("WEBHOOK_URL", f"  http://127.0.0.1:{srv.server_port}/hook \n")
+    monkeypatch.setattr("garimpo.sender.time.sleep", lambda s: None)
+    monkeypatch.setattr(M, "STATE_PATH", tmp_path / "s.json")
+
+    async def falso(cfg):
+        return [item(f"Selic e juros nos EUA, notícia {i}", "reuters.com", 10) for i in range(6)], []
+    monkeypatch.setattr(M, "coletar", falso)
+
+    with pytest.raises(SystemExit) as e:
+        asyncio.run(M.principal(False, True))
+    assert "401" in str(e.value)
+    assert len(chamadas) <= 2, f"insistiu {len(chamadas)}x em vez de parar"
+    estado = json.loads((tmp_path / "s.json").read_text())
+    assert not any(ev["enviado"] for ev in estado["eventos"].values())  # nada se perde
