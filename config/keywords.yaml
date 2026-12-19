@@ -7,7 +7,6 @@ buscas_google_news:
     - 'EUA (economia OR juros OR tarifa OR Fed OR dólar)'
     - 'Irã (petróleo OR sanções OR Israel OR EUA)'
     - 'União Europeia (economia OR tarifa OR BCE OR juros OR comércio)'
-    - 
   en:
     - "Strait of Hormuz"
     # - "OPEC"
