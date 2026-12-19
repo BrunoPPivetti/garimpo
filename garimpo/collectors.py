@@ -49,6 +49,8 @@ def montar_tarefas(cfg: dict) -> list[dict]:
         })
     for idioma in ("pt", "en"):
         for q in (cfg["palavras"].get("buscas_google_news") or {}).get(idioma) or []:
+            if not q or not str(q).strip():
+                continue
             tarefas.append({
                 "nome": f"Google Notícias: {q}", "url": gnews_url(q, idioma, janela),
                 "gnews": True, "busca": True, "dominio": None, "peso": None, "urgente": False,

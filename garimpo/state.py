@@ -6,7 +6,8 @@ from pathlib import Path
 
 class Estado:
     def __init__(self, dados: dict, caminho):
-        self.d = {"versao": 1, "vistos": {}, "eventos": {}, "proximo_lote": 0, **dados}
+        self.d = {"versao": 1, "vistos": {}, "eventos": {}, "proximo_lote": 0,
+                  "enviados": {}, "ultimo_envio": 0, "contagem": {"dia": "", "n": 0}, **dados}
         self.caminho = Path(caminho)
 
     @classmethod
@@ -25,7 +26,9 @@ class Estado:
     def eventos(self):
         return self.d["eventos"]
 
-    def podar(self, agora_ts: int, retencao_s: int):
+    def podar(self, agora_ts: int, retencao_s: int, memoria_s: int = 48 * 3600):
+        self.d["enviados"] = {k: v for k, v in self.d["enviados"].items()
+                              if v["t"] >= agora_ts - memoria_s}
         lim = agora_ts - retencao_s
         self.d["vistos"] = {k: v for k, v in self.vistos.items() if v >= lim}
         self.d["eventos"] = {k: v for k, v in self.eventos.items() if v["visto"] >= lim}

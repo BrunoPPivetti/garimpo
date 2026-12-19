@@ -60,63 +60,119 @@ def test_rss_e_gnews():
     assert "when%3A3h" in gnews_url("Ormuz")
 
 
-def test_envio_webhook(tmp_path, monkeypatch):
-    recebidos = []
+class Webhook:
+    """Servidor local que guarda cada chamada recebida."""
+    def __init__(self, status=200):
+        self.chamadas = []
+        outer = self
 
-    class H(BaseHTTPRequestHandler):
-        def do_POST(self):
-            recebidos.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
-            self.send_response(200); self.end_headers()
-        def log_message(self, *a): pass
+        class H(BaseHTTPRequestHandler):
+            def do_POST(self):
+                outer.chamadas.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+                self.send_response(status); self.end_headers()
+            def log_message(self, *a): pass
 
-    srv = HTTPServer(("127.0.0.1", 0), H)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    monkeypatch.setenv("WEBHOOK_URL", f"http://127.0.0.1:{srv.server_port}/hook")
-    monkeypatch.setattr("garimpo.sender.time.sleep", lambda s: None)
+        self.srv = HTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+        self.url = f"http://127.0.0.1:{self.srv.server_port}/hook"
+
+
+def preparar(monkeypatch, tmp_path, webhook, ajustes=None):
+    monkeypatch.setenv("WEBHOOK_URL", "  " + webhook.url + " \n")
     monkeypatch.setattr(M, "STATE_PATH", tmp_path / "s.json")
+    base = carregar()
+    base["ajustes"].update(ajustes or {})
+    monkeypatch.setattr(M, "carregar", lambda: base)
 
+
+def coletor(monkeypatch, itens):
     async def falso(cfg):
-        return [item("Copom corta Selic em 0,5 ponto", "bcb.gov.br", 10, True, fonte="Banco Central"),
-                item("Dólar fecha em alta com payroll forte nos EUA", "valor.globo.com", 8),
-                item("Brent sobe com tensão em Ormuz", "reuters.com", 10)], []
+        return itens, []
     monkeypatch.setattr(M, "coletar", falso)
 
-    asyncio.run(M.principal(False, True))
-    assert recebidos, "nada enviado"
-    for r in recebidos:
+
+def rodar(forcar=True):
+    asyncio.run(M.principal(False, forcar))
+
+
+def test_uma_chamada_so_com_varias_noticias(tmp_path, monkeypatch):
+    w = Webhook(); preparar(monkeypatch, tmp_path, w)
+    coletor(monkeypatch, [
+        item("Copom corta Selic em 0,5 ponto", "bcb.gov.br", 10, True, fonte="Banco Central"),
+        item("Dólar fecha em alta com payroll forte nos EUA", "valor.globo.com", 8),
+        item("Brent sobe com tensão em Ormuz", "reuters.com", 10),
+        item("Ibovespa recua com juros futuros em alta", "infomoney.com.br", 6),
+    ])
+    rodar()
+    assert len(w.chamadas) == 1, "deveria ser UMA chamada (uma ativação do agente)"
+    itens = w.chamadas[0]["itens"]
+    assert len(itens) >= 3
+    for r in itens:
         assert {"titulo", "fonte", "link", "horario", "nota", "urgente"} <= set(r)
-    assert any(r["urgente"] for r in recebidos)
-    n1 = len(recebidos)
-    asyncio.run(M.principal(False, True))      # 2ª rodada: nada pode ser reenviado
-    assert len(recebidos) == n1
-    estado = json.loads((tmp_path / "s.json").read_text())
-    assert all(e["enviado"] for e in estado["eventos"].values())
-    print(json.dumps(recebidos[0], ensure_ascii=False, indent=1))
+    assert itens[0]["urgente"] is True          # urgentes vêm primeiro
+    rodar()                                      # nada novo: não pode chamar de novo
+    assert len(w.chamadas) == 1
 
 
-def test_webhook_401_para_na_hora_e_falha(tmp_path, monkeypatch):
+def test_nao_reenvia_noticia_parecida(tmp_path, monkeypatch):
+    w = Webhook(); preparar(monkeypatch, tmp_path, w)
+    coletor(monkeypatch, [item("Brent sobe com tensão em Ormuz e preocupa o mercado", "reuters.com", 10)])
+    rodar()
+    assert len(w.chamadas) == 1
+    # mesma história, redação diferente, outro veículo, horas depois (evento novo no estado)
+    coletor(monkeypatch, [item("Petróleo Brent sobe com tensão em Ormuz, e mercado se preocupa",
+                               "bloomberg.com", 10)])
+    est = json.loads((tmp_path / "s.json").read_text())
+    est["eventos"] = {}                          # simula o evento antigo já ter saído do estado
+    (tmp_path / "s.json").write_text(json.dumps(est))
+    rodar()
+    assert len(w.chamadas) == 1, "reenviou notícia repetida"
+
+
+def test_repetidas_dentro_do_mesmo_lote(tmp_path, monkeypatch):
+    w = Webhook(); preparar(monkeypatch, tmp_path, w, {"similaridade": 99})  # não agrupa na coleta
+    coletor(monkeypatch, [
+        item("Fed mantém juros e sinaliza cautela com inflação nos EUA", "reuters.com", 10),
+        item("Fed mantém os juros e sinaliza cautela com a inflação nos EUA", "cnbc.com", 8),
+        item("Ibovespa fecha em alta com Selic em foco", "infomoney.com.br", 6),
+    ])
+    rodar()
+    assert len(w.chamadas) == 1
+    titulos = [i["titulo"] for i in w.chamadas[0]["itens"]]
+    assert sum("Fed" in t for t in titulos) == 1, titulos
+
+
+def test_urgente_respeita_cooldown(tmp_path, monkeypatch):
+    w = Webhook(); preparar(monkeypatch, tmp_path, w)
+    coletor(monkeypatch, [item("Copom corta Selic em 0,5 ponto", "bcb.gov.br", 10, True)])
+    rodar()                                      # 1ª chamada
+    assert len(w.chamadas) == 1
+    coletor(monkeypatch, [item("FOMC decide taxa de juros e divulga statement", "federalreserve.gov", 10, True)])
+    rodar(forcar=False)                          # urgente novo, mas dentro do cooldown de 15 min
+    assert len(w.chamadas) == 1, "urgente ignorou o cooldown"
+    est = json.loads((tmp_path / "s.json").read_text())
+    est["ultimo_envio"] = 0                      # cooldown vencido
+    (tmp_path / "s.json").write_text(json.dumps(est))
+    rodar(forcar=False)
+    assert len(w.chamadas) == 2 and w.chamadas[1]["itens"][0]["urgente"] is True
+
+
+def test_limite_diario_de_chamadas(tmp_path, monkeypatch):
+    w = Webhook(); preparar(monkeypatch, tmp_path, w, {"max_chamadas_dia": 1})
+    coletor(monkeypatch, [item("Copom corta Selic em 0,5 ponto", "bcb.gov.br", 10, True)])
+    rodar()
+    coletor(monkeypatch, [item("Dólar sobe com payroll forte nos EUA e juros altos", "reuters.com", 10)])
+    rodar()
+    assert len(w.chamadas) == 1, "passou do limite diário"
+
+
+def test_webhook_401_uma_tentativa_e_falha(tmp_path, monkeypatch):
     import pytest
-    chamadas = []
-
-    class H(BaseHTTPRequestHandler):
-        def do_POST(self):
-            chamadas.append(1)
-            self.send_response(401); self.end_headers()
-        def log_message(self, *a): pass
-
-    srv = HTTPServer(("127.0.0.1", 0), H)
-    threading.Thread(target=srv.serve_forever, daemon=True).start()
-    monkeypatch.setenv("WEBHOOK_URL", f"  http://127.0.0.1:{srv.server_port}/hook \n")
-    monkeypatch.setattr("garimpo.sender.time.sleep", lambda s: None)
-    monkeypatch.setattr(M, "STATE_PATH", tmp_path / "s.json")
-
-    async def falso(cfg):
-        return [item(f"Selic e juros nos EUA, notícia {i}", "reuters.com", 10) for i in range(6)], []
-    monkeypatch.setattr(M, "coletar", falso)
-
+    w = Webhook(status=401); preparar(monkeypatch, tmp_path, w)
+    coletor(monkeypatch, [item(f"Selic e juros nos EUA, notícia {i}", "reuters.com", 10) for i in range(6)])
     with pytest.raises(SystemExit) as e:
-        asyncio.run(M.principal(False, True))
+        rodar()
     assert "401" in str(e.value)
-    assert len(chamadas) <= 2, f"insistiu {len(chamadas)}x em vez de parar"
+    assert len(w.chamadas) == 1, f"insistiu {len(w.chamadas)}x"
     estado = json.loads((tmp_path / "s.json").read_text())
-    assert not any(ev["enviado"] for ev in estado["eventos"].values())  # nada se perde
+    assert not any(ev["enviado"] for ev in estado["eventos"].values())   # nada se perde

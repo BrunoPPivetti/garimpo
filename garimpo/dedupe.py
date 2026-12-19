@@ -16,3 +16,16 @@ def achar_evento(eventos: dict, chave: str, limiar: int):
         if similares(chave, ev["chave"], limiar):
             return eid
     return None
+
+
+def filtrar_repetidas(fila: list, chaves_recentes: list, limiar: int):
+    """Tira da fila o que já foi enviado há pouco (ou é parecido com algo já na fila).
+    A fila deve vir ordenada por prioridade: o melhor de cada grupo fica."""
+    escolhidos, repetidos = [], []
+    for ev in fila:
+        ref = chaves_recentes + [e["chave"] for e in escolhidos]
+        if any(similares(ev["chave"], c, limiar) for c in ref):
+            repetidos.append(ev)
+        else:
+            escolhidos.append(ev)
+    return escolhidos, repetidos

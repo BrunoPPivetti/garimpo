@@ -5,10 +5,11 @@ import hashlib
 import logging
 import os
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from .collectors import coletar
 from .config import STATE_PATH, carregar
-from .dedupe import achar_evento
+from .dedupe import achar_evento, filtrar_repetidas
 from .scoring import Pontuador, compilar_bloqueio
 from .sender import enviar
 from .state import Estado
@@ -16,6 +17,7 @@ from .textutil import chave_titulo, norm
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
 log = logging.getLogger("garimpo")
+SP = ZoneInfo("America/Sao_Paulo")
 
 
 def _sha(s: str) -> str:
@@ -66,18 +68,6 @@ def proximo_slot(agora: datetime, minutos: int) -> int:
     return int((base + timedelta(minutes=minutos - base.minute % minutos)).timestamp())
 
 
-def despachar(estado, eventos, aj, dry_run):
-    ok, erro = enviar(
-        eventos, (os.getenv("WEBHOOK_URL") or "").strip(), aj["modo_webhook"], aj["incluir_resumo"],
-        (os.getenv("WEBHOOK_AUTH") or "").strip() or None,
-        (os.getenv("WEBHOOK_AUTH_HEADER") or "").strip() or "Authorization", dry_run)
-    for eid in ok:
-        estado.eventos[eid]["enviado"] = True
-    if ok and not dry_run:
-        estado.salvar()  # checkpoint: não reenviar se algo falhar depois
-    return len(ok), len(eventos) - len(ok), erro
-
-
 async def principal(dry_run: bool, forcar_lote: bool):
     cfg = carregar()
     aj = cfg["ajustes"]
@@ -97,40 +87,73 @@ async def principal(dry_run: bool, forcar_lote: bool):
         if not ev["enviado"]:
             ev["nota"], ev["urgente"], detalhes[ev["id"]] = pont.pontuar(ev, ts)
 
-    pend = [e for e in estado.eventos.values() if not e["enviado"]]
-    relevantes = [e for e in pend if e["nota"] >= aj["nota_minima_lote"]]
-
-    # 1) urgentes: saem na hora
-    urgentes = sorted((e for e in pend if e["urgente"]), key=lambda e: -e["nota"])
-    n_urg, f_urg, erro_webhook = despachar(
-        estado, urgentes[: aj["max_urgentes_por_rodada"]], aj, dry_run)
-
-    # 2) lote a cada 30 min (nos horários :00 e :30)
-    n_lote = f_lote = 0
     if not estado.d["proximo_lote"]:
         estado.d["proximo_lote"] = proximo_slot(agora, aj["intervalo_lote_min"])
-    if (ts >= estado.d["proximo_lote"] or forcar_lote) and not erro_webhook:
-        validos = [e for e in estado.eventos.values()
-                   if not e["enviado"] and e["nota"] >= aj["nota_minima_lote"]
-                   and ts - e["publicado"] <= aj["expiracao_pendentes_horas"] * 3600]
-        validos.sort(key=lambda e: (-e["nota"], -e["publicado"]))
-        n_lote, f_lote, erro_webhook = despachar(
-            estado, validos[: aj["max_itens_lote"]], aj, dry_run)
-        if f_lote == 0 and not dry_run:  # se falhou, tenta de novo na próxima rodada
-            estado.d["proximo_lote"] = proximo_slot(agora, aj["intervalo_lote_min"])
+    lote_devido = ts >= estado.d["proximo_lote"] or forcar_lote
+    cooldown_ok = ts - estado.d["ultimo_envio"] >= aj["cooldown_urgente_min"] * 60
+
+    pend = [e for e in estado.eventos.values() if not e["enviado"]]
+    relevantes = [e for e in pend if e["nota"] >= aj["nota_minima_lote"]]
+    vivos = [e for e in relevantes + [e for e in pend if e["urgente"] and e not in relevantes]
+             if ts - e["publicado"] <= aj["expiracao_pendentes_horas"] * 3600]
+
+    # Quem entra na (única) chamada: no horário do lote, tudo; fora dele, só urgentes (com cooldown).
+    if lote_devido:
+        fila = vivos
+    elif cooldown_ok:
+        fila = [e for e in vivos if e["urgente"]]
+    else:
+        fila = []
+    fila.sort(key=lambda e: (not e["urgente"], -e["nota"], -e["publicado"]))
+
+    # Sem repetição: corta o que é parecido com algo enviado nas últimas horas ou já na fila.
+    recentes = [v["c"] for v in estado.d["enviados"].values()]
+    fila, repetidas = filtrar_repetidas(fila, recentes, aj["similaridade_envio"])
+    if not dry_run:
+        for e in repetidas:
+            e["enviado"] = True  # não volta mais
+    selecionados = fila[: aj["max_itens_lote"]]
+
+    hoje = datetime.now(SP).strftime("%Y-%m-%d")
+    if estado.d["contagem"].get("dia") != hoje:
+        estado.d["contagem"] = {"dia": hoje, "n": 0}
+    cont = estado.d["contagem"]
+
+    entregue, erro_webhook = False, None
+    if selecionados and cont["n"] >= aj["max_chamadas_dia"]:
+        log.warning("limite diário de %d chamadas ao agente atingido; nada enviado.",
+                    aj["max_chamadas_dia"])
+    elif selecionados:
+        entregue, erro_webhook = enviar(
+            selecionados, (os.getenv("WEBHOOK_URL") or "").strip(), aj["incluir_resumo"],
+            (os.getenv("WEBHOOK_AUTH") or "").strip() or None,
+            (os.getenv("WEBHOOK_AUTH_HEADER") or "").strip() or "Authorization", dry_run)
+        if entregue and not dry_run:
+            for e in selecionados:
+                e["enviado"] = True
+                estado.d["enviados"][e["id"]] = {"c": e["chave"], "t": ts}
+            estado.d["ultimo_envio"] = ts
+            cont["n"] += 1
+            estado.salvar()  # checkpoint: não reenviar se algo falhar depois
+
+    # o horário do lote só avança se não ficou nada para tentar de novo
+    if lote_devido and not dry_run and (entregue or not selecionados) \
+            and ts >= estado.d["proximo_lote"]:
+        estado.d["proximo_lote"] = proximo_slot(agora, aj["intervalo_lote_min"])
 
     if os.getenv("DEBUG") == "1":
         for e in sorted(estado.eventos.values(), key=lambda e: -e["nota"])[:25]:
             print(f"{e['nota']:>3} {'URG' if e['urgente'] else '   '} {detalhes.get(e['id'], '')} "
                   f"[{len(e['dominios'])} fontes] {e['fonte']}: {e['titulo'][:80]}")
 
-    estado.podar(ts, aj["retencao_horas"] * 3600)
+    estado.podar(ts, aj["retencao_horas"] * 3600, aj["memoria_enviados_horas"] * 3600)
     if not dry_run:
         estado.salvar()
+    chamada = f"SIM, 1 chamada com {len(selecionados)} notícias" if entregue else "não"
     print(f"[garimpo] {st['novas']} novas | {st['bloqueadas']} descartadas (bloqueio) | "
           f"{st['antigas']} antigas | {len(relevantes)} relevantes em {len(pend)} eventos | "
-          f"urgentes enviados: {n_urg} (falhas {f_urg}) | lote: {n_lote} (falhas {f_lote}) | "
-          f"fontes com falha: {len(falhas)}")
+          f"repetidas barradas: {len(repetidas)} | ativou o agente: {chamada} | "
+          f"chamadas hoje: {cont['n']}/{aj['max_chamadas_dia']} | fontes com falha: {len(falhas)}")
     if erro_webhook:  # config errada: deixa a execução VERMELHA para você ver
         raise SystemExit(f"ERRO: o webhook recusou (HTTP {erro_webhook}). Confira os secrets "
                          "WEBHOOK_URL / WEBHOOK_AUTH / WEBHOOK_AUTH_HEADER.")
