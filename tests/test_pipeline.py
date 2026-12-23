@@ -16,9 +16,10 @@ from garimpo.state import Estado
 AGORA = datetime.now(timezone.utc)
 
 
-def item(titulo, dominio="infomoney.com.br", peso=6, urgente=False, min_atras=5, fonte=None):
+def item(titulo, dominio="infomoney.com.br", peso=6, urgente=False, min_atras=5, fonte=None,
+         tematica=False):
     return Item(titulo, f"https://x/{abs(hash(titulo + dominio))}", fonte or dominio, dominio,
-                AGORA - timedelta(minutes=min_atras), "", peso, urgente)
+                AGORA - timedelta(minutes=min_atras), "", peso, urgente, tematica)
 
 
 def test_pipeline_agrupa_bloqueia_pontua(tmp_path):
@@ -176,3 +177,22 @@ def test_webhook_401_uma_tentativa_e_falha(tmp_path, monkeypatch):
     assert len(w.chamadas) == 1, f"insistiu {len(w.chamadas)}x"
     estado = json.loads((tmp_path / "s.json").read_text())
     assert not any(ev["enviado"] for ev in estado["eventos"].values())   # nada se perde
+
+
+def test_filtro_de_tema(tmp_path, monkeypatch):
+    w = Webhook(); preparar(monkeypatch, tmp_path, w)
+    coletor(monkeypatch, [
+        # fontes de peso 10 (site inteiro via Google Notícias): só passam se o ASSUNTO for do tema
+        item("Manchester United beat Arsenal in dramatic derby", "reuters.com", 10),
+        item("Taylor Swift announces new tour dates", "bloomberg.com", 10),
+        item("Oil jumps as Iran tensions grow near Hormuz", "reuters.com", 10),
+        item("Brasil: desemprego cai e renda sobe", "ibge.gov.br", 9),
+        # fonte 100% econômica sem nenhuma palavra do tema no título: passa por ser temática
+        item("Divulgados os resultados da pesquisa mensal", "agenciadenoticias.ibge.gov.br", 9, tematica=True),
+        item("Mercado da bola: clube anuncia reforço para a temporada", "infomoney.com.br", 6),
+    ])
+    rodar()
+    assert len(w.chamadas) == 1
+    titulos = " | ".join(i["titulo"] for i in w.chamadas[0]["itens"])
+    assert "Oil jumps" in titulos and "desemprego" in titulos and "pesquisa mensal" in titulos
+    assert "Manchester" not in titulos and "Taylor Swift" not in titulos and "bola" not in titulos

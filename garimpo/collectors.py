@@ -32,6 +32,7 @@ def montar_tarefas(cfg: dict) -> list[dict]:
     aj, fontes = cfg["ajustes"], cfg["fontes"]
     janela = aj.get("janela_gnews", "3h")
     tarefas = []
+    tematicas = set(aj.get("fontes_tematicas") or [])
     for f in fontes.get("fontes", []):
         if f.get("ativa", True) is False:
             continue
@@ -44,6 +45,7 @@ def montar_tarefas(cfg: dict) -> list[dict]:
             log.warning("tipo desconhecido em %s: %s", f.get("id"), f["tipo"])
             continue
         tarefas.append({
+            "id": f["id"], "tematica": f["id"] in tematicas,
             "nome": f["nome"], "url": url, "gnews": gnews, "busca": False,
             "dominio": f["dominio"], "peso": f.get("peso", 5), "urgente": f.get("urgente", False),
         })
@@ -54,6 +56,7 @@ def montar_tarefas(cfg: dict) -> list[dict]:
             tarefas.append({
                 "nome": f"Google Notícias: {q}", "url": gnews_url(q, idioma, janela),
                 "gnews": True, "busca": True, "dominio": None, "peso": None, "urgente": False,
+                "tematica": False,
             })
     return tarefas
 
@@ -112,7 +115,8 @@ def extrair(tarefa: dict, feed, cfg: dict) -> list[Item]:
         publicado = (datetime.fromtimestamp(calendar.timegm(t), timezone.utc)
                      if t else datetime.now(timezone.utc))
         resumo = "" if tarefa["gnews"] else strip_html(e.get("summary", ""))
-        itens.append(Item(titulo, link, fonte, dominio, publicado, resumo, peso, urgente))
+        itens.append(Item(titulo, link, fonte, dominio, publicado, resumo, peso, urgente,
+                          tarefa.get("tematica", False)))
     return itens
 
 

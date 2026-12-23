@@ -64,16 +64,36 @@ python -m pytest -q tests                       # testes offline
 O que passou e não devia → suba `nota_minima_lote` ou aumente o `bloqueio`. O que ficou de fora e devia →
 aumente o peso da fonte ou adicione a palavra em `quentes`.
 
-## Webhook: por_item ou lote
+## Webhook: uma chamada por disparo (controle de custo)
 
-Em `settings.yaml`, `modo_webhook`:
-- `por_item` (padrão): 1 POST por notícia, exatamente no formato
-  `{"titulo","fonte","link","horario","nota","urgente"}` (+ `"resumo"` se `incluir_resumo: true`).
-- `lote`: 1 POST `{"itens": [ ... ]}`.
+Cada chamada ao webhook **ativa o agente e gasta crédito**. Por isso o robô faz no máximo **1 chamada
+por execução**, com todas as notícias dentro:
 
-**Teste com 1 item e veja quantas execuções do agente cada POST dispara.** Se cada POST acionar o agente
-(e gastar crédito), o ideal é `lote`, mas só se o agente aceitar esse formato.
-Se o campo `resumo` for rejeitado, ponha `incluir_resumo: false`.
+```json
+{"itens": [{"titulo": "...", "fonte": "...", "link": "...", "horario": "...", "nota": 85, "urgente": true, "resumo": "..."}]}
+```
+
+- Nos horários :00 e :30 vai o lote (até `max_itens_lote`). Urgentes vêm primeiro.
+- Urgente fora desses horários também gera 1 chamada, mas só se a última foi há mais de `cooldown_urgente_min`.
+- Não repete: o que é parecido com algo enviado nas últimas `memoria_enviados_horas` (ou com outro item da
+  mesma chamada) é cortado (`similaridade_envio`).
+- **Trava diária:** `max_chamadas_dia` limita as ativações por dia.
+- Sem reenvio automático: se o webhook falhar, a próxima rodada tenta de novo; se não houver resposta em 30s,
+  assume-se entregue, para não ativar o agente duas vezes.
+- Se o agente rejeitar o campo `resumo`, ponha `incluir_resumo: false`.
+
+O agente precisa estar instruído a receber essa lista: ele recebe até 10 notícias numa única ativação,
+escolhe as melhores, escreve e agenda os posts.
+
+## Filtro de tema (o que impede notícia fora de mercado de chegar ao agente)
+
+A nota sozinha não garante assunto: fonte confiável + notícia recente já passam da nota mínima. Por isso,
+**toda notícia precisa ter ao menos uma palavra de `tema_mercado`** (`keywords.yaml`) no título ou resumo;
+sem isso a nota é limitada a `nota_fora_tema` e ela não sai. Fontes listadas em `fontes_tematicas`
+(`settings.yaml`) dispensam o filtro. `bloqueio` + `bloqueio_extra` descartam por palavra.
+Termos com `*` casam o radical (`econom*` = economia, econômico...).
+O log mostra quantos eventos ficaram "fora do tema". Se barrar notícia boa, acrescente a palavra em
+`tema_mercado`; se deixar passar lixo, acrescente em `bloqueio_extra`.
 
 ## Estado
 

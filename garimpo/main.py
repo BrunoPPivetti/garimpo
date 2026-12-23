@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from .collectors import coletar
 from .config import STATE_PATH, carregar
 from .dedupe import achar_evento, filtrar_repetidas
-from .scoring import Pontuador, compilar_bloqueio
+from .scoring import Pontuador, compilar_alternacao, lista_bloqueio
 from .sender import enviar
 from .state import Estado
 from .textutil import chave_titulo, norm
@@ -27,7 +27,8 @@ def _sha(s: str) -> str:
 def processar(itens, estado: Estado, cfg: dict, agora_ts: int) -> dict:
     """Descarta antigas/repetidas/lixo e agrupa o resto em eventos (dentro do estado)."""
     aj = cfg["ajustes"]
-    bloqueio = compilar_bloqueio(cfg["palavras"].get("bloqueio"))
+    bloqueio = compilar_alternacao(lista_bloqueio(cfg))
+    gate = compilar_alternacao(cfg["palavras"].get("tema_mercado"))
     st = {"novas": 0, "antigas": 0, "bloqueadas": 0}
     for it in itens:
         pub = int(it.publicado.timestamp())
@@ -43,6 +44,7 @@ def processar(itens, estado: Estado, cfg: dict, agora_ts: int) -> dict:
         if bloqueio and bloqueio.search(norm(it.titulo)):
             st["bloqueadas"] += 1
             continue
+        tema = gate is None or bool(gate.search(norm(f"{it.titulo} {it.resumo}")))
         eid = achar_evento(estado.eventos, chave, aj["similaridade"])
         if eid is None:
             eid = _sha(chave)
@@ -51,6 +53,7 @@ def processar(itens, estado: Estado, cfg: dict, agora_ts: int) -> dict:
                 "resumo": it.resumo, "publicado": pub, "visto": agora_ts, "dominios": [it.dominio],
                 "peso": it.peso, "urgente_fonte": it.urgente_fonte,
                 "nota": 0, "urgente": False, "enviado": False,
+                "tema": tema, "tematica": it.tematica,
             }
             continue
         ev = estado.eventos[eid]
@@ -59,6 +62,8 @@ def processar(itens, estado: Estado, cfg: dict, agora_ts: int) -> dict:
         if it.peso > ev["peso"]:  # a melhor fonte vira a "cara" do evento
             ev.update(titulo=it.titulo, link=it.link, fonte=it.fonte, resumo=it.resumo, peso=it.peso)
         ev["urgente_fonte"] = ev["urgente_fonte"] or it.urgente_fonte
+        ev["tema"] = bool(ev.get("tema")) or tema
+        ev["tematica"] = bool(ev.get("tematica")) or it.tematica
         ev["publicado"] = min(ev["publicado"], pub)
     return st
 
@@ -94,6 +99,8 @@ async def principal(dry_run: bool, forcar_lote: bool):
 
     pend = [e for e in estado.eventos.values() if not e["enviado"]]
     relevantes = [e for e in pend if e["nota"] >= aj["nota_minima_lote"]]
+    fora_tema = sum(1 for e in pend if pont.gate is not None
+                    and not (e.get("tema") or e.get("tematica")))
     vivos = [e for e in relevantes + [e for e in pend if e["urgente"] and e not in relevantes]
              if ts - e["publicado"] <= aj["expiracao_pendentes_horas"] * 3600]
 
@@ -151,7 +158,8 @@ async def principal(dry_run: bool, forcar_lote: bool):
         estado.salvar()
     chamada = f"SIM, 1 chamada com {len(selecionados)} notícias" if entregue else "não"
     print(f"[garimpo] {st['novas']} novas | {st['bloqueadas']} descartadas (bloqueio) | "
-          f"{st['antigas']} antigas | {len(relevantes)} relevantes em {len(pend)} eventos | "
+          f"{st['antigas']} antigas | {len(relevantes)} relevantes em {len(pend)} eventos "
+          f"({fora_tema} fora do tema) | "
           f"repetidas barradas: {len(repetidas)} | ativou o agente: {chamada} | "
           f"chamadas hoje: {cont['n']}/{aj['max_chamadas_dia']} | fontes com falha: {len(falhas)}")
     if erro_webhook:  # config errada: deixa a execução VERMELHA para você ver

@@ -135,3 +135,202 @@ bloqueio:
   - atleta
   - jogador
   - torneio
+# Bloqueio extra (inglês e outros). Somado a "bloqueio".
+bloqueio_extra:
+  - soccer
+  - football
+  - basketball
+  - baseball
+  - tennis
+  - golf
+  - nba
+  - nfl
+  - mlb
+  - nhl
+  - ufc
+  - fifa
+  - olympics
+  - olympic
+  - "world cup"
+  - "premier league"
+  - "champions league"
+  - "super bowl"
+  - "formula 1"
+  - celebrity
+  - kardashian
+  - oscars
+  - grammys
+  - "royal family"
+  - "mercado da bola"
+  - "reality show"
+  - fofocas
+  - nba
+  - tenis
+  - tenista
+  - campeonato
+  - "copa do brasil"
+  - olimpiadas
+  - selecao
+  - goleada
+  - torneio
+
+# FILTRO DE TEMA: a notícia só vai ao agente se o título (ou resumo) tiver ao menos uma destas palavras
+# (exceto fontes em "fontes_tematicas", em settings.yaml). Sem acento/maiúscula. "econom*" = economia, economico...
+tema_mercado:
+  # economia e mercado (pt)
+  - "econom*"
+  - "financ*"
+  - "mercad*"
+  - "invest*"
+  - bolsa
+  - bolsas
+  - acao
+  - acoes
+  - dolar
+  - euro
+  - juros
+  - selic
+  - copom
+  - "inflac*"
+  - ipca
+  - igpm
+  - pib
+  - "fiscal*"
+  - "tributar*"
+  - "imposto*"
+  - orcamento
+  - divida
+  - deficit
+  - superavit
+  - tesouro
+  - "bancari*"
+  - bancos
+  - "banco central"
+  - "banco mundial"
+  - credito
+  - "emprestimo*"
+  - "dividendo*"
+  - "lucro*"
+  - "balanco*"
+  - ipo
+  - "fundo*"
+  - ibovespa
+  - b3
+  - cambio
+  - "moeda*"
+  - bitcoin
+  - "cripto*"
+  - desemprego
+  - "emprego*"
+  - "salario*"
+  - varejo
+  - "industri*"
+  - "exporta*"
+  - "importa*"
+  - tarifa
+  - tarifas
+  - tarifaco
+  - "comerc*"
+  - recessao
+  - "commodit*"
+  - petroleo
+  - brent
+  - opep
+  - petrobras
+  - bndes
+  - cvm
+  - fmi
+  - ocde
+  - fed
+  - bce
+  # política e geopolítica
+  - governo
+  - congresso
+  - senado
+  - "camara dos deputados"
+  - stf
+  - presidente
+  - lula
+  - trump
+  - "ministro*"
+  - "eleic*"
+  - "reforma*"
+  - guerra
+  - otan
+  - ira
+  - israel
+  - ucrania
+  - russia
+  - china
+  - ormuz
+  - "sancoes"
+  - "diplomac*"
+  - "geopolit*"
+  # english
+  - "econom*"
+  - "market*"
+  - "stock*"
+  - shares
+  - "bond*"
+  - "yield*"
+  - "treasur*"
+  - "federal reserve"
+  - "central bank"
+  - "interest rate*"
+  - "rate cut*"
+  - "rate hike*"
+  - inflation
+  - gdp
+  - jobs
+  - "employment"
+  - unemployment
+  - payroll
+  - "tariff*"
+  - "sanction*"
+  - oil
+  - crude
+  - opec
+  - dollar
+  - yen
+  - yuan
+  - currency
+  - earnings
+  - "profit*"
+  - revenue
+  - "bank*"
+  - "financ*"
+  - budget
+  - debt
+  - recession
+  - "wall street"
+  - nasdaq
+  - "s&p"
+  - "dow jones"
+  - crypto
+  - "white house"
+  - ceasefire
+  - iran
+  - russia
+  - ukraine
+  # empresas, resultados e governo econômico
+  - "prejuizo*"
+  - ouro
+  - minerio
+  - "fusao"
+  - "fusoes"
+  - "aquisic*"
+  - "demit*"
+  - "demissoe*"
+  - "trimestr*"
+  - "resultado*"
+  - fazenda
+  - haddad
+  - galipolo
+  - powell
+  - lagarde
+  - gold
+  - "merger*"
+  - "acquisition*"
+  - "layoff*"
+  - "quarter*"
+  - ceo

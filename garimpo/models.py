@@ -12,3 +12,4 @@ class Item:
     resumo: str
     peso: int
     urgente_fonte: bool
+    tematica: bool = False   # fonte já 100% de economia: dispensa o filtro de tema

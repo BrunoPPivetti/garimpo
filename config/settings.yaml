@@ -34,3 +34,26 @@ cooldown_urgente_min: 15
 max_chamadas_dia: 60
 similaridade_envio: 70
 memoria_enviados_horas: 48
+
+# ---- Filtro de tema ----
+nota_fora_tema: 20        # notícia sem nenhuma palavra de "tema_mercado" fica com no máximo esta nota
+# Fontes que já são só de economia (dispensam o filtro de tema). Use os "id" de sources.yaml.
+fontes_tematicas:
+  - infomoney
+  - moneytimes
+  - folha_mercado
+  - agencia_brasil
+  - cnbc_finance
+  - bcb
+  - ibge
+  - tesouro
+  - cvm
+  - b3
+  - fed
+  - bls
+  - bea
+  - bce
+  - sec
+  - eia_hoje
+  - eia_press
+  - opep
